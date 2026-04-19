@@ -1,0 +1,36 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('conversations', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('participant_1_id')->constrained('users')->cascadeOnDelete();
+            $table->foreignId('participant_2_id')->constrained('users')->cascadeOnDelete();
+            $table->timestamps();
+            $table->unique(['participant_1_id', 'participant_2_id']);
+        });
+
+        Schema::create('conversation_user', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('conversation_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->timestamp('last_read_at')->nullable();
+            $table->boolean('archived')->default(false);
+            $table->boolean('muted')->default(false);
+            $table->timestamps();
+            $table->unique(['conversation_id', 'user_id']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('conversation_user');
+        Schema::dropIfExists('conversations');
+    }
+};
