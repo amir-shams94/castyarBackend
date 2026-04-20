@@ -7,6 +7,7 @@ use App\Models\Profile;
 use App\Models\ProfileType;
 use App\Models\ProfileTypeField;
 use App\Models\Role;
+use App\Services\ProfileDynamicUploadService;
 use App\Services\ProfileFieldFormatter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -58,7 +59,7 @@ class ProfileController extends Controller
 
         $request->validate([
             'profile_type' => 'required|string|exists:profile_types,slug',
-            'data' => 'nullable|array',
+            'data' => 'nullable',
             'alias' => 'nullable|string|max:100',
             'city' => 'nullable|string|max:100',
             'bio' => 'nullable|string|max:5000',
@@ -73,7 +74,7 @@ class ProfileController extends Controller
             'resume' => 'nullable|array',
         ]);
 
-        $type = ProfileType::where('slug', $request->profile_type)->where('is_active', true)->first();
+        $type = ProfileType::where('slug', $request->profile_type)->where('is_active', true)->with('fields')->first();
         if (! $type) {
             throw ValidationException::withMessages(['profile_type' => ['نوع پروفایل معتبر نیست.']]);
         }
@@ -98,9 +99,10 @@ class ProfileController extends Controller
         if ($request->has('resume')) {
             $profile->resume = $request->resume;
         }
-        if (is_array($request->data) && ! empty($request->data)) {
-            $profile->data = $request->data;
-        }
+        $profile->data = ProfileDynamicUploadService::extractDataArray($request);
+        $profile->save();
+
+        $profile->data = ProfileDynamicUploadService::applyUploadsToData($request, $type, $profile, $profile->data ?? []);
         $profile->save();
 
         $current = static::normalizeProfileTypeArray($user->profile_type);
@@ -147,7 +149,7 @@ class ProfileController extends Controller
         $request->validate([
             'profile_id' => ['nullable', 'integer', 'in:'.implode(',', $userProfileIds)],
             'profile_type' => 'required|string|exists:profile_types,slug',
-            'data' => 'nullable|array',
+            'data' => 'nullable',
             'alias' => 'nullable|string|max:100',
             'city' => 'nullable|string|max:100',
             'bio' => 'nullable|string|max:5000',
@@ -162,7 +164,7 @@ class ProfileController extends Controller
             'resume' => 'nullable|array',
         ]);
 
-        $type = ProfileType::where('slug', $request->profile_type)->where('is_active', true)->first();
+        $type = ProfileType::where('slug', $request->profile_type)->where('is_active', true)->with('fields')->first();
         if (! $type) {
             throw ValidationException::withMessages(['profile_type' => ['نوع پروفایل معتبر نیست.']]);
         }
@@ -184,9 +186,8 @@ class ProfileController extends Controller
         if ($request->has('resume')) {
             $profile->resume = $request->resume;
         }
-        if (is_array($request->data) && ! empty($request->data)) {
-            $profile->data = array_merge($profile->data ?? [], $request->data);
-        }
+        $mergedData = array_merge($profile->data ?? [], ProfileDynamicUploadService::extractDataArray($request));
+        $profile->data = ProfileDynamicUploadService::applyUploadsToData($request, $type, $profile, $mergedData);
         // پس از ویرایش توسط کاربر، پروفایل در انتظار تایید ادمین قرار می‌گیرد
         $profile->status = \App\Models\Profile::STATUS_PENDING;
         $profile->save();

@@ -1,9 +1,9 @@
 /vendor
 /node_modules
-/public
-/storage
 .env
 .env.backup
+/public
+/storage
 .env.production
 .phpunit.result.cache
 Homestead.json
